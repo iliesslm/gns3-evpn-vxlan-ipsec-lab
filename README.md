@@ -5,7 +5,7 @@
 ![Ansible](https://img.shields.io/badge/Ansible-Jinja2-red)
 ![strongSwan](https://img.shields.io/badge/IPsec-strongSwan%20IKEv2-purple)
 ![Grafana](https://img.shields.io/badge/Grafana-10.4-F46800)
-![Tests](https://img.shields.io/badge/recette-38%2F38%20OK-brightgreen)
+![Tests](https://img.shields.io/badge/recette-44%2F44%20OK-brightgreen)
 
 Maquette de datacenter complète, créée et configurée **uniquement par du code** : un fabric spine-leaf
 **eBGP + BGP EVPN/VXLAN**, un site distant relié par un **VPN IPsec IKEv2**, des pare-feux **nftables** et une
@@ -32,7 +32,7 @@ la configuration, des scripts de test valident le tout.
 
 | Mesure | Résultat |
 |---|---|
-| Recette automatique (`tests/verify.sh`) | **38 tests réussis sur 38** |
+| Recette automatique (`tests/verify.sh`) | **44 tests réussis sur 44** |
 | Sessions BGP | 16 établies (4 par routeur du fabric) |
 | Coupure d'un spine | ≈ **7,4 s** de perte cumulée (148 paquets sur 400, 1 paquet / 50 ms), reconvergence automatique |
 | Redémarrage du tunnel IPsec | SA IKE rétablie en **4 s**, 0 paquet perdu sur le flux de test |
