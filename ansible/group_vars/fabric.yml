@@ -1,0 +1,10 @@
+---
+snmp_extends:
+  - { name: bgp_established, script: bgp_established.sh }
+  - { name: bgp_pfx_rx, script: dc_metric.sh, args: bgp_pfx_rx }
+  - { name: fib_bgp_routes, script: dc_metric.sh, args: fib_bgp_routes }
+  - { name: evpn_type2, script: dc_metric.sh, args: evpn_type2 }
+  - { name: evpn_type3, script: dc_metric.sh, args: evpn_type3 }
+  - { name: evpn_type5, script: dc_metric.sh, args: evpn_type5 }
+  - { name: evpn_vnis, script: dc_metric.sh, args: evpn_vnis }
+  - { name: evpn_macs, script: dc_metric.sh, args: evpn_macs }

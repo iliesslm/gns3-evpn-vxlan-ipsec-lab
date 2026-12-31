@@ -1,0 +1,15 @@
+---
+# Secret IPsec du lab. Pour le chiffrer :  ansible-vault encrypt_string 'mon-secret' --name ipsec_psk
+ipsec_psk: "Lab-IPsec-PSK-a-changer-2026"
+snmp_extends:
+  - { name: ike_established, script: ike_established.sh }
+  - { name: child_installed, script: child_installed.sh }
+  - { name: ipsec_bytes_in, script: dc_metric.sh, args: ipsec_bytes_in }
+  - { name: ipsec_bytes_out, script: dc_metric.sh, args: ipsec_bytes_out }
+  - { name: ipsec_pkts_in, script: dc_metric.sh, args: ipsec_pkts_in }
+  - { name: ipsec_pkts_out, script: dc_metric.sh, args: ipsec_pkts_out }
+  - { name: ike_age, script: dc_metric.sh, args: ike_age }
+  - { name: fw_input_drop, script: dc_metric.sh, args: fw_input_drop }
+  - { name: fw_forward_drop, script: dc_metric.sh, args: fw_forward_drop }
+  - { name: fw_tunnel_drop, script: dc_metric.sh, args: fw_tunnel_drop }
+  - { name: conntrack, script: dc_metric.sh, args: conntrack }

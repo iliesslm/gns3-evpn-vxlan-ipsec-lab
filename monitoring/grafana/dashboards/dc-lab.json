@@ -1,0 +1,2551 @@
+{
+ "uid": "dc-lab",
+ "title": "Maquette datacenter : fabric EVPN-VXLAN + VPN IPsec",
+ "tags": [
+  "gns3",
+  "evpn",
+  "ipsec"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 3,
+ "editable": true,
+ "graphTooltip": 1,
+ "refresh": "10s",
+ "time": {
+  "from": "now-30m",
+  "to": "now"
+ },
+ "annotations": {
+  "list": [
+   {
+    "name": "Annotations",
+    "builtIn": 1,
+    "enable": true,
+    "hide": true,
+    "iconColor": "rgba(0,211,255,1)",
+    "type": "dashboard",
+    "datasource": {
+     "type": "grafana",
+     "uid": "-- Grafana --"
+    }
+   },
+   {
+    "name": "Session BGP perdue",
+    "enable": true,
+    "iconColor": "red",
+    "datasource": {
+     "type": "influxdb",
+     "uid": "influx-dc"
+    },
+    "query": "SELECT \"bgp_established\", \"hostname\" FROM \"dc\" WHERE \"bgp_established\" >= 0 AND \"bgp_established\" < 4 AND $timeFilter",
+    "titleColumn": "hostname",
+    "textColumn": "bgp_established",
+    "tagsColumn": "hostname",
+    "rawQuery": true
+   },
+   {
+    "name": "Tunnel IPsec tombe",
+    "enable": true,
+    "iconColor": "orange",
+    "datasource": {
+     "type": "influxdb",
+     "uid": "influx-dc"
+    },
+    "query": "SELECT \"ike_established\", \"hostname\" FROM \"dc\" WHERE \"ike_established\" >= 0 AND \"ike_established\" < 1 AND $timeFilter",
+    "titleColumn": "hostname",
+    "textColumn": "ike_established",
+    "tagsColumn": "hostname",
+    "rawQuery": true
+   }
+  ]
+ },
+ "templating": {
+  "list": [
+   {
+    "name": "host",
+    "label": "Noeud",
+    "type": "query",
+    "datasource": {
+     "type": "influxdb",
+     "uid": "influx-dc"
+    },
+    "refresh": 2,
+    "includeAll": true,
+    "multi": true,
+    "allValue": ".*",
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    },
+    "sort": 1,
+    "query": "SHOW TAG VALUES FROM \"interface\" WITH KEY = \"hostname\""
+   },
+   {
+    "name": "iface",
+    "label": "Interface",
+    "type": "query",
+    "datasource": {
+     "type": "influxdb",
+     "uid": "influx-dc"
+    },
+    "refresh": 2,
+    "includeAll": true,
+    "multi": true,
+    "allValue": "eth[1-9].*",
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    },
+    "sort": 1,
+    "query": "SHOW TAG VALUES FROM \"interface\" WITH KEY = \"ifDescr\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^eth/"
+   }
+  ]
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Vue d'ensemble",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Noeuds SNMP",
+   "description": "Noeuds qui repondent en SNMP : noeuds vus durant la derniere minute. Attendu : 6 (2 spines, 2 leafs, 2 bordures).",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT count(\"u\") FROM (SELECT last(\"uptime\") AS \"u\" FROM \"dc\" WHERE \"uptime\" >= 0 AND $timeFilter AND time > now() - 1m GROUP BY \"hostname\")",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 5
+       },
+       {
+        "color": "green",
+        "value": 6
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   },
+   "id": 2,
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Sessions BGP",
+   "description": "Somme des voisins Established sur les 4 routeurs. Attendu : 16 (4 par routeur : 2 underlay eBGP + 2 overlay EVPN).",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT sum(\"v\") FROM (SELECT last(\"bgp_established\") AS \"v\" FROM \"dc\" WHERE \"bgp_established\" >= 0 AND $timeFilter GROUP BY \"hostname\")",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 12
+       },
+       {
+        "color": "green",
+        "value": 16
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   },
+   "id": 3,
+   "gridPos": {
+    "x": 3,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "SA IKE",
+   "description": "Une SA IKE par bordure (2 attendues).",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT sum(\"v\") FROM (SELECT last(\"ike_established\") AS \"v\" FROM \"dc\" WHERE \"ike_established\" >= 0 AND $timeFilter GROUP BY \"hostname\")",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "green",
+        "value": 2
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   },
+   "id": 4,
+   "gridPos": {
+    "x": 7,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "SA ESP",
+   "description": "Une SA enfant (ESP) par bordure (2 attendues). C'est elle qui chiffre le trafic des clients.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT sum(\"v\") FROM (SELECT last(\"child_installed\") AS \"v\" FROM \"dc\" WHERE \"child_installed\" >= 0 AND $timeFilter GROUP BY \"hostname\")",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "green",
+        "value": 2
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   },
+   "id": 5,
+   "gridPos": {
+    "x": 10,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Interfaces DOWN",
+   "description": "Interfaces de donnees (eth1 et suivantes) dont l'etat SNMP est down.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT count(\"l\") FROM (SELECT last(\"ifOperStatus\") AS \"l\" FROM \"interface\" WHERE \"ifDescr\" =~ /^eth[1-9]/ AND $timeFilter GROUP BY \"hostname\", \"ifDescr\") WHERE \"l\" = 2",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "red",
+        "value": 1
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   },
+   "id": 6,
+   "gridPos": {
+    "x": 13,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Bloques (FW)",
+   "description": "Paquets bloques par le pare-feu : cumul des paquets refuses par nftables entre les sites (forward + services du tunnel non autorises, par ex. tcp/8080). Remis a zero a chaque passage d'Ansible.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT sum(\"v\") FROM (SELECT last(\"fw_forward_drop\") + last(\"fw_tunnel_drop\") AS \"v\" FROM \"dc\" WHERE \"fw_forward_drop\" >= 0 AND $timeFilter GROUP BY \"hostname\")",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   },
+   "id": 7,
+   "gridPos": {
+    "x": 17,
+    "y": 1,
+    "w": 3,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Routes EVPN",
+   "description": "Routes EVPN : somme des routes type 2 (MAC/IP) et type 3 (multicast inclusif) presentes dans les 4 RIB.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT sum(\"v\") FROM (SELECT last(\"evpn_type2\") + last(\"evpn_type3\") AS \"v\" FROM \"dc\" WHERE \"evpn_type2\" >= 0 AND $timeFilter GROUP BY \"hostname\")",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     },
+     "noValue": "0"
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "justifyMode": "center"
+   },
+   "id": 8,
+   "gridPos": {
+    "x": 20,
+    "y": 1,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Uptime des noeuds",
+   "description": "Temps depuis le demarrage de snmpd sur le noeud. Orange sous 5 minutes : le noeud (ou snmpd) vient de redemarrer.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"uptime\")/100 FROM \"dc\" WHERE \"uptime\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY \"hostname\"",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "orange",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 300
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center"
+   },
+   "id": 9,
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 3
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "id": 10,
+   "type": "row",
+   "title": "Fabric : BGP et EVPN-VXLAN",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 8,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "Sessions BGP par routeur (attendu : 4)",
+   "description": "Voisins Established par routeur.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"bgp_established\") FROM \"dc\" WHERE \"bgp_established\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY \"hostname\"",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 3
+       },
+       {
+        "color": "green",
+        "value": 4
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "area",
+    "textMode": "value_and_name",
+    "justifyMode": "center"
+   },
+   "id": 11,
+   "gridPos": {
+    "x": 0,
+    "y": 9,
+    "w": 8,
+    "h": 5
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Sessions BGP dans le temps",
+   "description": "Une chute montre la coupure d'un spine (resilience.sh) : les leafs perdent 2 voisins (underlay + EVPN), l'autre spine aussi cote EVPN.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"bgp_established\") FROM \"dc\" WHERE \"bgp_established\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "stepAfter",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 12,
+   "gridPos": {
+    "x": 8,
+    "y": 9,
+    "w": 16,
+    "h": 5
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Routes EVPN par type",
+   "description": "Type 2 : MAC/IP annoncees. Type 3 : liste de flood (un VTEP par entree). Type 5 : toujours 0 ici, la maquette n'a pas de L3VNI/VRF.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"evpn_type2\") AS \"type-2 MAC/IP\", mean(\"evpn_type3\") AS \"type-3 multicast inclusif\", mean(\"evpn_type5\") AS \"type-5 prefixe IP\" FROM \"dc\" WHERE \"evpn_type2\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "stepAfter",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 13,
+   "gridPos": {
+    "x": 0,
+    "y": 14,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "MAC distantes apprises via EVPN / VNI actifs",
+   "description": "MAC des clients de l'autre leaf, installees par BGP EVPN (neigh_suppress, pas d'apprentissage dataplane). Les spines n'ont pas de VNI.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"evpn_macs\") AS \"MAC distantes\", mean(\"evpn_vnis\") AS \"VNI\" FROM \"dc\" WHERE \"evpn_vnis\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "stepAfter",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 14,
+   "gridPos": {
+    "x": 12,
+    "y": 14,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "table",
+   "title": "Resume du plan de controle (derniere valeur)",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "table",
+     "query": "SELECT last(\"bgp_established\") AS \"Voisins BGP\", last(\"bgp_pfx_rx\") AS \"Prefixes recus\", last(\"fib_bgp_routes\") AS \"Routes BGP en FIB\", last(\"evpn_vnis\") AS \"VNI\", last(\"evpn_macs\") AS \"MAC EVPN\", last(\"evpn_type2\") AS \"Type-2\", last(\"evpn_type3\") AS \"Type-3\", last(\"evpn_type5\") AS \"Type-5\" FROM \"dc\" WHERE \"bgp_established\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY \"hostname\"",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "sortBy": [
+     {
+      "displayName": "hostname",
+      "desc": false
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ],
+   "id": 15,
+   "gridPos": {
+    "x": 0,
+    "y": 22,
+    "w": 24,
+    "h": 6
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "id": 16,
+   "type": "row",
+   "title": "Trafic par interface",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Debit entrant",
+   "description": "Bits/s recus. Filtre : variables Noeud et Interface en haut.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ifHCInOctets\"), 1s) * 8 FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY time($__interval), \"hostname\", \"ifDescr\" fill(null)",
+     "alias": "$tag_hostname $tag_ifDescr",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 17,
+   "gridPos": {
+    "x": 0,
+    "y": 29,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Debit sortant",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ifHCOutOctets\"), 1s) * 8 FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY time($__interval), \"hostname\", \"ifDescr\" fill(null)",
+     "alias": "$tag_hostname $tag_ifDescr",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 18,
+   "gridPos": {
+    "x": 12,
+    "y": 29,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "bargauge",
+   "title": "Top interfaces : debit entrant moyen",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"r\") FROM (SELECT non_negative_derivative(mean(\"ifHCInOctets\"), 1s) * 8 AS \"r\" FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY time($__interval), \"hostname\", \"ifDescr\") GROUP BY \"hostname\", \"ifDescr\"",
+     "alias": "$tag_hostname $tag_ifDescr",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "min": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "mean"
+     ],
+     "values": false
+    },
+    "orientation": "horizontal",
+    "displayMode": "gradient",
+    "showUnfilled": true
+   },
+   "interval": "10s",
+   "id": 19,
+   "gridPos": {
+    "x": 0,
+    "y": 37,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "bargauge",
+   "title": "Top interfaces : debit sortant moyen",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"r\") FROM (SELECT non_negative_derivative(mean(\"ifHCOutOctets\"), 1s) * 8 AS \"r\" FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY time($__interval), \"hostname\", \"ifDescr\") GROUP BY \"hostname\", \"ifDescr\"",
+     "alias": "$tag_hostname $tag_ifDescr",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "min": 0,
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "mean"
+     ],
+     "values": false
+    },
+    "orientation": "horizontal",
+    "displayMode": "gradient",
+    "showUnfilled": true
+   },
+   "interval": "10s",
+   "id": 20,
+   "gridPos": {
+    "x": 12,
+    "y": 37,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Paquets unicast par seconde (entrant / sortant)",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ifHCInUcastPkts\"), 1s) AS \"in\", non_negative_derivative(mean(\"ifHCOutUcastPkts\"), 1s) AS \"out\" FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY time($__interval), \"hostname\", \"ifDescr\" fill(null)",
+     "alias": "$tag_hostname $tag_ifDescr $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "pps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 21,
+   "gridPos": {
+    "x": 0,
+    "y": 44,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Trafic BUM entrant (multicast + broadcast)",
+   "description": "ARP, annonces BGP/OSPF eventuelles et flood VXLAN : utile pour voir l'effet de neigh_suppress.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ifHCInMulticastPkts\"), 1s) AS \"multicast\", non_negative_derivative(mean(\"ifHCInBroadcastPkts\"), 1s) AS \"broadcast\" FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY time($__interval), \"hostname\", \"ifDescr\" fill(null)",
+     "alias": "$tag_hostname $tag_ifDescr $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "pps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 22,
+   "gridPos": {
+    "x": 12,
+    "y": 44,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Erreurs et paquets abandonnes (par seconde)",
+   "description": "Doit rester a 0. Une valeur non nulle indique un probleme de MTU ou de saturation.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ifInErrors\"), 1s) AS \"erreurs in\", non_negative_derivative(mean(\"ifOutErrors\"), 1s) AS \"erreurs out\", non_negative_derivative(mean(\"ifInDiscards\"), 1s) AS \"discards in\", non_negative_derivative(mean(\"ifOutDiscards\"), 1s) AS \"discards out\" FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY time($__interval), \"hostname\", \"ifDescr\" fill(null)",
+     "alias": "$tag_hostname $tag_ifDescr $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "pps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 23,
+   "gridPos": {
+    "x": 0,
+    "y": 52,
+    "w": 24,
+    "h": 6
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "id": 24,
+   "type": "row",
+   "title": "Etat des interfaces",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 58,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "state-timeline",
+   "title": "Etat des interfaces dans le temps",
+   "description": "Vert : UP, rouge : DOWN. Visible : les interfaces de spine1 tombent pendant le test de resilience.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"ifOperStatus\") FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY time($__interval), \"hostname\", \"ifDescr\" fill(previous)",
+     "alias": "$tag_hostname $tag_ifDescr",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "UP",
+         "color": "green",
+         "index": 0
+        },
+        "2": {
+         "text": "DOWN",
+         "color": "red",
+         "index": 1
+        }
+       }
+      }
+     ],
+     "custom": {
+      "fillOpacity": 80,
+      "lineWidth": 0
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "mergeValues": true,
+    "showValue": "never",
+    "rowHeight": 0.85,
+    "legend": {
+     "showLegend": false
+    },
+    "tooltip": {
+     "mode": "single"
+    }
+   },
+   "interval": "10s",
+   "id": 25,
+   "gridPos": {
+    "x": 0,
+    "y": 59,
+    "w": 10,
+    "h": 9
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "table",
+   "title": "Inventaire des interfaces",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "table",
+     "query": "SELECT last(\"ifOperStatus\") AS \"Etat\", last(\"ifAdminStatus\") AS \"Admin\", last(\"ifMtu\") AS \"MTU\", last(\"ifHighSpeed\") AS \"Vitesse (Mb/s)\" FROM \"interface\" WHERE \"hostname\" =~ /^$host$/ AND \"ifDescr\" =~ /^$iface$/ AND $timeFilter GROUP BY \"hostname\", \"ifDescr\"",
+     "alias": "",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "custom": {
+      "align": "auto",
+      "cellOptions": {
+       "type": "auto"
+      }
+     }
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Etat"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "1": {
+            "text": "UP",
+            "color": "green",
+            "index": 0
+           },
+           "2": {
+            "text": "DOWN",
+            "color": "red",
+            "index": 1
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Admin"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "1": {
+            "text": "UP",
+            "color": "green",
+            "index": 0
+           },
+           "2": {
+            "text": "DOWN",
+            "color": "red",
+            "index": 1
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-background"
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true,
+    "cellHeight": "sm",
+    "sortBy": [
+     {
+      "displayName": "hostname",
+      "desc": false
+     }
+    ]
+   },
+   "transformations": [
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true
+      }
+     }
+    }
+   ],
+   "id": 26,
+   "gridPos": {
+    "x": 10,
+    "y": 59,
+    "w": 14,
+    "h": 9
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "id": 27,
+   "type": "row",
+   "title": "VPN IPsec et pare-feu (bordures)",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 68,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "stat",
+   "title": "SA IKE",
+   "description": "1 : la negociation IKEv2 a abouti.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"ike_established\") FROM \"dc\" WHERE \"ike_established\" >= 0 AND \"hostname\" =~ /^$host$/ AND \"hostname\" =~ /^edge/ AND $timeFilter GROUP BY \"hostname\"",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "ETABLIE",
+         "color": "green",
+         "index": 0
+        },
+        "0": {
+         "text": "ABSENTE",
+         "color": "red",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center"
+   },
+   "id": 28,
+   "gridPos": {
+    "x": 0,
+    "y": 69,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "SA ESP",
+   "description": "1 : la SA enfant est installee, le trafic entre sites est chiffre.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"child_installed\") FROM \"dc\" WHERE \"child_installed\" >= 0 AND \"hostname\" =~ /^$host$/ AND \"hostname\" =~ /^edge/ AND $timeFilter GROUP BY \"hostname\"",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     },
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "1": {
+         "text": "ETABLIE",
+         "color": "green",
+         "index": 0
+        },
+        "0": {
+         "text": "ABSENTE",
+         "color": "red",
+         "index": 1
+        }
+       }
+      }
+     ]
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center"
+   },
+   "id": 29,
+   "gridPos": {
+    "x": 4,
+    "y": 69,
+    "w": 4,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Anciennete de la SA IKE",
+   "description": "Repart de 0 apres un ipsec restart (test de resilience) ou une renegociation.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"ike_age\") FROM \"dc\" WHERE \"ike_age\" >= 0 AND \"hostname\" =~ /^$host$/ AND \"hostname\" =~ /^edge/ AND $timeFilter GROUP BY \"hostname\"",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "orange",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 60
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "justifyMode": "center"
+   },
+   "id": 30,
+   "gridPos": {
+    "x": 8,
+    "y": 69,
+    "w": 5,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "stat",
+   "title": "Connexions suivies (conntrack)",
+   "description": "Entrees dans la table de suivi de connexion du pare-feu (0 si le module n'est pas charge).",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT last(\"conntrack\") FROM \"dc\" WHERE \"conntrack\" >= 0 AND \"hostname\" =~ /^$host$/ AND \"hostname\" =~ /^edge/ AND $timeFilter GROUP BY \"hostname\"",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "blue",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ],
+     "values": false
+    },
+    "colorMode": "background",
+    "graphMode": "area",
+    "textMode": "value_and_name",
+    "justifyMode": "center"
+   },
+   "id": 31,
+   "gridPos": {
+    "x": 13,
+    "y": 69,
+    "w": 5,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "SA IKE / ESP dans le temps",
+   "description": "Une chute montre un redemarrage ou une renegociation du tunnel.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"ike_established\") AS \"IKE\", mean(\"child_installed\") AS \"ESP\" FROM \"dc\" WHERE \"ike_established\" >= 0 AND \"hostname\" =~ /^edge/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "stepAfter",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 32,
+   "gridPos": {
+    "x": 18,
+    "y": 69,
+    "w": 6,
+    "h": 4
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Debit clair dans le tunnel vs trafic chiffre sur le WAN",
+   "description": "Le WAN depasse le tunnel : en-tetes ESP + IP + keepalives IKE. Si le WAN etait en clair, les deux courbes seraient confondues.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ipsec_bytes_out\"), 1s) * 8 AS \"tunnel (clair) edge-dc sortant\" FROM \"dc\" WHERE \"hostname\" = 'edge-dc' AND \"ipsec_bytes_out\" >= 0 AND $timeFilter GROUP BY time($__interval) fill(null)",
+     "alias": "$col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    },
+    {
+     "refId": "B",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ifHCOutOctets\"), 1s) * 8 AS \"WAN (chiffre) edge-dc eth2 sortant\" FROM \"interface\" WHERE \"hostname\" = 'edge-dc' AND \"ifDescr\" = 'eth2' AND $timeFilter GROUP BY time($__interval) fill(null)",
+     "alias": "$col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    },
+    {
+     "refId": "C",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ipsec_bytes_in\"), 1s) * 8 AS \"tunnel (clair) edge-dc entrant\" FROM \"dc\" WHERE \"hostname\" = 'edge-dc' AND \"ipsec_bytes_in\" >= 0 AND $timeFilter GROUP BY time($__interval) fill(null)",
+     "alias": "$col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    },
+    {
+     "refId": "D",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ifHCInOctets\"), 1s) * 8 AS \"WAN (chiffre) edge-dc eth2 entrant\" FROM \"interface\" WHERE \"hostname\" = 'edge-dc' AND \"ifDescr\" = 'eth2' AND $timeFilter GROUP BY time($__interval) fill(null)",
+     "alias": "$col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 33,
+   "gridPos": {
+    "x": 0,
+    "y": 73,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Paquets dans le tunnel (par seconde)",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ipsec_pkts_in\"), 1s) AS \"entrant\", non_negative_derivative(mean(\"ipsec_pkts_out\"), 1s) AS \"sortant\" FROM \"dc\" WHERE \"ipsec_pkts_in\" >= 0 AND \"hostname\" =~ /^edge/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "pps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 34,
+   "gridPos": {
+    "x": 12,
+    "y": 73,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Paquets refuses par le pare-feu (par seconde)",
+   "description": "Politique drop par defaut. Les services bloques correspondent aux regles du test 'tcp/8080 bloque' de verify.sh.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"fw_forward_drop\"), 1s) AS \"forward inter-sites\" , non_negative_derivative(mean(\"fw_tunnel_drop\"), 1s) AS \"service non autorise (ex: tcp/8080)\", non_negative_derivative(mean(\"fw_input_drop\"), 1s) AS \"entree (WAN)\" FROM \"dc\" WHERE \"fw_forward_drop\" >= 0 AND \"hostname\" =~ /^edge/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "pps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 35,
+   "gridPos": {
+    "x": 0,
+    "y": 81,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Paquets refuses : cumul depuis la derniere application d'Ansible",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"fw_forward_drop\") AS \"forward\", mean(\"fw_tunnel_drop\") AS \"services\", mean(\"fw_input_drop\") AS \"entree\" FROM \"dc\" WHERE \"fw_forward_drop\" >= 0 AND \"hostname\" =~ /^edge/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 36,
+   "gridPos": {
+    "x": 12,
+    "y": 81,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "id": 37,
+   "type": "row",
+   "title": "Noeuds : couche 3 et ressources",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 89,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "type": "timeseries",
+   "title": "Datagrammes IP routes (par seconde)",
+   "description": "Paquets que le noeud route (ipForwDatagrams) : spines, leafs (VXLAN) et bordures.",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"ipForwDatagrams\"), 1s) FROM \"dc\" WHERE \"ipForwDatagrams\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "pps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 38,
+   "gridPos": {
+    "x": 0,
+    "y": 90,
+    "w": 8,
+    "h": 7
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Messages ICMP (par seconde)",
+   "description": "",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"icmpInMsgs\"), 1s) AS \"recus\", non_negative_derivative(mean(\"icmpOutMsgs\"), 1s) AS \"emis\" FROM \"dc\" WHERE \"icmpInMsgs\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "pps",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 39,
+   "gridPos": {
+    "x": 8,
+    "y": 90,
+    "w": 8,
+    "h": 7
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "TCP etablies / datagrammes UDP",
+   "description": "TCP : sessions SSH/BGP du noeud. UDP : SNMP, VXLAN (4789) et IKE (500/4500).",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"tcpCurrEstab\") AS \"TCP etablies\" FROM \"dc\" WHERE \"tcpCurrEstab\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    },
+    {
+     "refId": "B",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"udpInDatagrams\"), 1s) AS \"UDP recus/s\" FROM \"dc\" WHERE \"udpInDatagrams\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname $col",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 40,
+   "gridPos": {
+    "x": 16,
+    "y": 90,
+    "w": 8,
+    "h": 7
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "CPU du conteneur (% d'un coeur)",
+   "description": "Lu dans le cgroup du conteneur (0 si le cgroup n'est pas lisible depuis le conteneur).",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT non_negative_derivative(mean(\"cg_cpu_usec\"), 1s) / 10000 FROM \"dc\" WHERE \"cg_cpu_usec\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "percent",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "interval": "10s",
+   "id": 41,
+   "gridPos": {
+    "x": 0,
+    "y": 97,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  },
+  {
+   "type": "timeseries",
+   "title": "Memoire du conteneur",
+   "description": "Memoire utilisee par le conteneur (cgroup).",
+   "targets": [
+    {
+     "refId": "A",
+     "rawQuery": true,
+     "resultFormat": "time_series",
+     "query": "SELECT mean(\"cg_mem\") FROM \"dc\" WHERE \"cg_mem\" >= 0 AND \"hostname\" =~ /^$host$/ AND $timeFilter GROUP BY time($__interval), \"hostname\" fill(null)",
+     "alias": "$tag_hostname",
+     "datasource": {
+      "type": "influxdb",
+      "uid": "influx-dc"
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "bytes",
+     "custom": {
+      "lineWidth": 1,
+      "fillOpacity": 10,
+      "showPoints": "never",
+      "spanNulls": true,
+      "lineInterpolation": "linear",
+      "stacking": {
+       "mode": "none",
+       "group": "A"
+      }
+     },
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "table",
+     "placement": "bottom",
+     "calcs": [
+      "mean",
+      "max",
+      "lastNotNull"
+     ]
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "desc"
+    }
+   },
+   "id": 42,
+   "gridPos": {
+    "x": 12,
+    "y": 97,
+    "w": 12,
+    "h": 7
+   },
+   "datasource": {
+    "type": "influxdb",
+    "uid": "influx-dc"
+   }
+  }
+ ]
+}
