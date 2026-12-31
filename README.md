@@ -13,8 +13,8 @@ supervision **SNMP → Telegraf → InfluxDB → Grafana**. Un script crée la t
 la configuration, des scripts de test valident le tout.
 
 > Projet de BUT 3 Réseaux & Télécommunications (IUT d'Elbeuf).
-> Un rapport complet (architecture, configuration de A à Z, erreurs rencontrées, guide d'utilisation, analyse Wireshark)
-> accompagne le projet ; il sera ajouté dans `docs/`.
+> 📄 **[Rapport complet (PDF, 160 pages)](docs/Rapport-projet-datacenter-EVPN-VXLAN.pdf)** : architecture, configuration de A à Z,
+> erreurs rencontrées, guide d'utilisation, analyse Wireshark.
 
 ![Topologie](docs/img/d_topology.png)
 
